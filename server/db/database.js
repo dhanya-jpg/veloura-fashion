@@ -1,10 +1,13 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const dataDir = path.resolve(__dirname, '../data');
+const dataDir = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'veloura-data')
+  : path.resolve(__dirname, '../data');
 const dbPath = path.join(dataDir, 'veloura.db');
 const schemaPath = path.join(__dirname, 'schema.sql');
 

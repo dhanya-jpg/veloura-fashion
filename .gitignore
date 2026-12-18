@@ -9,3 +9,5 @@ server/data/*.db-shm
 client/.env
 server/.env
 .env.local
+.vercel
+.vercel/

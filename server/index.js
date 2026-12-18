@@ -31,7 +31,7 @@ const app = express();
 
 app.use(
   cors({
-    origin: ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:5000'],
+    origin: true,
     credentials: true
   })
 );
@@ -63,14 +63,16 @@ app.use('/api/orders', orderRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/extras', extrasRoutes);
 
-// Serve built client in production mode if present
-const distDir = path.resolve(__dirname, '../client/dist');
-if (fs.existsSync(distDir)) {
-  app.use(express.static(distDir));
-  app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api/')) return next();
-    res.sendFile(path.join(distDir, 'index.html'));
-  });
+// Serve built client in standalone Node production mode (Vercel CDN serves client/dist directly)
+if (!process.env.VERCEL) {
+  const distDir = path.resolve(__dirname, '../client/dist');
+  if (fs.existsSync(distDir)) {
+    app.use(express.static(distDir));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api/')) return next();
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
 }
 
 app.use((err, _req, res, _next) => {
@@ -79,6 +81,10 @@ app.use((err, _req, res, _next) => {
   res.status(status).json({ error: err.message || 'Internal server error' });
 });
 
-app.listen(PORT, () => {
-  console.log(`VÉLOURA API running on http://localhost:${PORT}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`VÉLOURA API running on http://localhost:${PORT}`);
+  });
+}
+
+export default app;
