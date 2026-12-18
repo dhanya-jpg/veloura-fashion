@@ -11,3 +11,6 @@ server/.env
 .env.local
 .vercel
 .vercel/
+
+.vercel
+.env*
