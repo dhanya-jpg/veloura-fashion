@@ -125,7 +125,10 @@ export function ProductCard({ product }) {
               {product.name}
             </h3>
           </Link>
-          <p className="text-[11px] opacity-60 mt-1 truncate">Color: {selectedColor}</p>
+          <p className="text-[11px] opacity-60 mt-1 truncate">
+            {product.occasion ? `${product.occasion} • ` : ''}
+            Color: {selectedColor}
+          </p>
         </div>
 
         <div className="pt-1 flex items-center justify-between gap-2">

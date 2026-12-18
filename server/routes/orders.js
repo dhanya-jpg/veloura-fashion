@@ -2,6 +2,8 @@ import express from 'express';
 import { execute, queryAll, queryGet, runTransaction } from '../db/database.js';
 import { computeTier, getActorScope, requireAuth } from '../middleware/auth.js';
 import { generateOrderNumber } from '../utils/crypto.js';
+import { calculateCartAmounts, verifyGatewaySignature } from './payments.js';
+import { syncFirestoreDoc } from '../services/firebase.js';
 
 const router = express.Router();
 
@@ -47,7 +49,13 @@ router.post('/', (req, res) => {
     return res.status(400).json({ error: 'Session missing. Please refresh or sign in.' });
   }
 
-  const { shippingAddress, paymentMethod = 'UPI', couponCode = '', deliverySpeed = 'standard' } = req.body || {};
+  const {
+    shippingAddress,
+    paymentMethod = 'UPI',
+    couponCode = '',
+    deliverySpeed = 'standard',
+    paymentVerification = null
+  } = req.body || {};
 
   if (
     !shippingAddress ||
@@ -66,79 +74,60 @@ router.post('/', (req, res) => {
     return res.status(400).json({ error: 'Contact email is required for order confirmation.' });
   }
 
+  const isCod = String(paymentMethod).toLowerCase().includes('cash');
+  let paymentStatus = isCod ? 'COD Pending' : 'Paid';
+  let paymentGateway = isCod ? 'cod' : 'razorpay';
+  let paymentId = '';
+  let gatewayOrderId = '';
+
+  if (!isCod && paymentVerification) {
+    const valid = verifyGatewaySignature({
+      gatewayOrderId: paymentVerification.gatewayOrderId,
+      paymentId: paymentVerification.paymentId,
+      signature: paymentVerification.signature,
+      mode: paymentVerification.mode
+    });
+    if (!valid) {
+      return res.status(400).json({ error: 'Payment signature verification failed. Please retry checkout.' });
+    }
+    paymentId = String(paymentVerification.paymentId || '');
+    gatewayOrderId = String(paymentVerification.gatewayOrderId || '');
+    paymentGateway = paymentVerification.mode || 'razorpay';
+    paymentStatus = 'Paid';
+  }
+
   const createdOrder = runTransaction(() => {
-    const cartRows = queryAll(
-      `SELECT c.*, p.name, p.price, p.stock, p.images_json, b.name AS brand_name
-       FROM cart_items c
-       JOIN products p ON p.id = c.product_id
-       JOIN brands b ON b.id = p.brand_id
-       WHERE c.${scope.column} = ?`,
-      [scope.value]
-    );
-
-    if (!cartRows.length) {
-      const err = new Error('Your shopping bag is empty.');
-      err.status = 400;
-      throw err;
-    }
-
-    for (const row of cartRows) {
-      if (row.stock < row.quantity) {
-        const err = new Error(`Insufficient stock for ${row.name}. Only ${row.stock} left.`);
-        err.status = 400;
-        throw err;
-      }
-    }
-
-    const subtotal = cartRows.reduce((sum, r) => sum + r.price * r.quantity, 0);
-
-    let discountAmount = 0;
-    let appliedCoupon = '';
-    if (couponCode && String(couponCode).trim()) {
-      const normalized = String(couponCode).trim().toUpperCase();
-      const coupon = queryGet('SELECT * FROM coupons WHERE UPPER(code) = ? AND is_active = 1', [normalized]);
-      if (coupon && subtotal >= coupon.min_order) {
-        appliedCoupon = coupon.code;
-        if (coupon.discount_type === 'percent') {
-          discountAmount = Math.round((subtotal * coupon.discount_value) / 100);
-          if (coupon.max_discount > 0) discountAmount = Math.min(discountAmount, coupon.max_discount);
-        } else {
-          discountAmount = Math.min(subtotal, coupon.discount_value);
-        }
-      }
-    }
-
-    const discountedSubtotal = Math.max(0, subtotal - discountAmount);
-    const expressFee = deliverySpeed === 'express' ? 249 : 0;
-    const baseShipping = discountedSubtotal >= 2499 ? 0 : 149;
-    const shippingFee = baseShipping + expressFee;
-    const taxAmount = Math.round(discountedSubtotal * 0.05);
-    const totalAmount = discountedSubtotal + shippingFee + taxAmount;
+    const amounts = calculateCartAmounts(scope, couponCode, deliverySpeed);
     const orderNumber = generateOrderNumber();
 
     const orderInsert = execute(
       `INSERT INTO orders (
         order_number, user_id, email, shipping_address_json, payment_method,
+        payment_status, payment_gateway, payment_id, gateway_order_id,
         subtotal, discount_amount, coupon_code, shipping_fee, tax_amount, total_amount, status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Confirmed')`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Confirmed')`,
       [
         orderNumber,
         req.user?.id || null,
         contactEmail,
         JSON.stringify(shippingAddress),
         String(paymentMethod),
-        subtotal,
-        discountAmount,
-        appliedCoupon,
-        shippingFee,
-        taxAmount,
-        totalAmount
+        paymentStatus,
+        paymentGateway,
+        paymentId,
+        gatewayOrderId,
+        amounts.subtotal,
+        amounts.discountAmount,
+        amounts.appliedCoupon,
+        amounts.shippingFee,
+        amounts.taxAmount,
+        amounts.totalAmount
       ]
     );
 
     const orderId = Number(orderInsert.lastInsertRowid);
 
-    for (const row of cartRows) {
+    for (const row of amounts.cartRows) {
       const firstImage = JSON.parse(row.images_json || '[]')[0] || '';
       execute(
         `INSERT INTO order_items (
@@ -162,7 +151,7 @@ router.post('/', (req, res) => {
     execute(`DELETE FROM cart_items WHERE ${scope.column} = ?`, [scope.value]);
 
     if (req.user) {
-      const earnedPoints = Math.max(50, Math.round(totalAmount / 40));
+      const earnedPoints = Math.max(50, Math.round(amounts.totalAmount / 40));
       const newPoints = req.user.loyalty_points + earnedPoints;
       const newTier = computeTier(newPoints);
       execute('UPDATE users SET loyalty_points = ?, tier = ? WHERE id = ?', [newPoints, newTier, req.user.id]);
@@ -171,7 +160,13 @@ router.post('/', (req, res) => {
     return queryGet('SELECT * FROM orders WHERE id = ?', [orderId]);
   });
 
-  res.status(201).json({ order: hydrateOrder(createdOrder) });
+  const hydrated = hydrateOrder(createdOrder);
+  syncFirestoreDoc('orders', hydrated.order_number, {
+    ...hydrated,
+    uid: req.user?.firebase_uid || (req.user?.id ? String(req.user.id) : 'guest')
+  });
+
+  res.status(201).json({ order: hydrated });
 });
 
 router.patch('/:orderNumber/cancel', requireAuth, (req, res) => {
@@ -185,8 +180,9 @@ router.patch('/:orderNumber/cancel', requireAuth, (req, res) => {
   }
 
   execute("UPDATE orders SET status = 'Cancelled', updated_at = datetime('now') WHERE id = ?", [order.id]);
-  const updated = queryGet('SELECT * FROM orders WHERE id = ?', [order.id]);
-  res.json({ order: hydrateOrder(updated) });
+  const updated = hydrateOrder(queryGet('SELECT * FROM orders WHERE id = ?', [order.id]));
+  syncFirestoreDoc('orders', updated.order_number, { status: 'Cancelled', updated_at: updated.updated_at });
+  res.json({ order: updated });
 });
 
 export default router;

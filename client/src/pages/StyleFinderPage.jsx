@@ -96,8 +96,8 @@ export function StyleFinderPage() {
               {[
                 { id: 'all', label: 'Any Budget' },
                 { id: 'under3k', label: 'Under ₹3,500' },
-                { id: 'mid', label: '₹3,500 – ₹9,000' },
-                { id: 'luxe', label: '₹7,500+ Reserve' }
+                { id: 'mid', label: '₹3,500 – ₹7,000' },
+                { id: 'luxe', label: '₹6,500 – ₹10,000' }
               ].map((b) => (
                 <button
                   key={b.id}

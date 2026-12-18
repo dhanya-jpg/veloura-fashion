@@ -339,6 +339,11 @@ export function ProductDetailPage() {
 
           {/* Fabric & Care + Assurances */}
           <div className="surface-muted rounded-2xl p-4 space-y-3 text-xs">
+            <div className="flex flex-wrap gap-2 pb-2 border-b border-black/10 dark:border-white/10">
+              {product.occasion && <span className="px-2.5 py-1 rounded-full surface-card font-semibold">{product.occasion}</span>}
+              {product.fit && <span className="px-2.5 py-1 rounded-full surface-card font-semibold">{product.fit}</span>}
+              {product.fabric && <span className="px-2.5 py-1 rounded-full surface-card font-semibold">{product.fabric}</span>}
+            </div>
             <div>
               <p className="font-bold uppercase tracking-wider mb-1 text-[#C8A96A]">Composition &amp; Care</p>
               <p className="opacity-80 leading-relaxed">{product.fabric_care}</p>

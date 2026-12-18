@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { useStore } from '../../context/StoreContext.jsx';
 import { apiFetch, formatINR } from '../../utils/api.js';
 
-const TRENDING_TAGS = ['Blazer', 'Silk', 'Sneaker', 'Watch', 'Handloom', 'Serum', 'Denim'];
+const TRENDING_TAGS = ['Kurtas', 'Blazers', 'Dresses', 'Sneakers', 'Linen', 'Ethnic', 'Polo'];
 
 export function SearchOverlay() {
   const { searchOpen, setSearchOpen } = useStore();

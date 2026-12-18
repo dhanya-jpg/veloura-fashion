@@ -14,7 +14,7 @@ export function attachAuth(req, _res, next) {
     const decoded = verifyToken(token);
     if (decoded?.userId) {
       const user = queryGet(
-        'SELECT id, full_name, email, phone, style_preference, loyalty_points, tier, created_at FROM users WHERE id = ?',
+        'SELECT id, firebase_uid, auth_provider, full_name, email, phone, style_preference, loyalty_points, tier, created_at FROM users WHERE id = ?',
         [decoded.userId]
       );
       if (user) {

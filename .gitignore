@@ -6,3 +6,6 @@ server/data/*.db-shm
 .DS_Store
 *.log
 .env
+client/.env
+server/.env
+.env.local

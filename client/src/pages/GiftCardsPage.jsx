@@ -4,7 +4,7 @@ import { apiFetch, formatINR } from '../utils/api.js';
 import { Tilt3DCard } from '../components/3d/Tilt3DCard.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
-const AMOUNTS = [1500, 2500, 5000, 10000, 25000];
+const AMOUNTS = [1500, 2500, 5000, 7500, 10000];
 const OCCASIONS = ['Signature Celebration', 'Festive Couture', 'Birthday Luxe', 'Wedding Atelier'];
 
 export function GiftCardsPage() {

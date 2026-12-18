@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +9,8 @@ import cookieParser from 'cookie-parser';
 import { queryGet } from './db/database.js';
 import { seedDatabase } from './db/seed.js';
 import { attachAuth } from './middleware/auth.js';
+import { isFirebaseAdminEnabled } from './services/firebase.js';
+import { isLiveRazorpayConfigured } from './routes/payments.js';
 import authRoutes from './routes/auth.js';
 import productRoutes from './routes/products.js';
 import brandRoutes from './routes/brands.js';
@@ -15,6 +18,7 @@ import cartRoutes from './routes/cart.js';
 import wishlistRoutes from './routes/wishlist.js';
 import addressRoutes from './routes/addresses.js';
 import orderRoutes from './routes/orders.js';
+import paymentRoutes from './routes/payments.js';
 import extrasRoutes from './routes/extras.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -38,7 +42,15 @@ app.use(attachAuth);
 app.get('/api/health', (_req, res) => {
   const products = queryGet('SELECT COUNT(*) AS cnt FROM products')?.cnt || 0;
   const brands = queryGet('SELECT COUNT(*) AS cnt FROM brands')?.cnt || 0;
-  res.json({ ok: true, service: 'veloura-api', products, brands, timestamp: new Date().toISOString() });
+  res.json({
+    ok: true,
+    service: 'veloura-api',
+    products,
+    brands,
+    firebaseAdmin: isFirebaseAdminEnabled(),
+    razorpayLive: isLiveRazorpayConfigured(),
+    timestamp: new Date().toISOString()
+  });
 });
 
 app.use('/api/auth', authRoutes);
@@ -48,6 +60,7 @@ app.use('/api/cart', cartRoutes);
 app.use('/api/wishlist', wishlistRoutes);
 app.use('/api/addresses', addressRoutes);
 app.use('/api/orders', orderRoutes);
+app.use('/api/payments', paymentRoutes);
 app.use('/api/extras', extrasRoutes);
 
 // Serve built client in production mode if present

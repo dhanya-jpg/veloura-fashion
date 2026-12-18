@@ -163,7 +163,10 @@ export function OrdersPage() {
                 <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-black/10 dark:border-white/10">
                   <div>
                     <p className="font-mono text-sm font-bold">{order.order_number}</p>
-                    <p className="text-xs opacity-65">Placed on {new Date(order.created_at).toLocaleDateString()} • {order.payment_method}</p>
+                    <p className="text-xs opacity-65">
+                      Placed on {new Date(order.created_at).toLocaleDateString()} • {order.payment_method}
+                      {order.payment_status ? ` (${order.payment_status})` : ''}
+                    </p>
                   </div>
                   <div className="flex items-center gap-3">
                     <span

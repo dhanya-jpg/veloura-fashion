@@ -95,7 +95,7 @@ export function HomePage() {
                 <p className="text-[11px] uppercase tracking-wider text-white/60">Design Houses</p>
               </div>
               <div>
-                <p className="text-2xl font-bold text-[#C8A96A]">48</p>
+                <p className="text-2xl font-bold text-[#C8A96A]">75+</p>
                 <p className="text-[11px] uppercase tracking-wider text-white/60">Curated Pieces</p>
               </div>
               <div>
@@ -129,7 +129,7 @@ export function HomePage() {
                   <p className="editorial-title text-lg sm:text-xl font-semibold leading-tight mt-0.5">
                     Solstice Silk Gown
                   </p>
-                  <p className="text-xs text-white/80 tabular-nums mt-0.5">₹15,999</p>
+                  <p className="text-xs text-white/80 tabular-nums mt-0.5">₹8,999</p>
                 </div>
               </Link>
             </Tilt3DCard>
@@ -151,7 +151,7 @@ export function HomePage() {
                   <p className="editorial-title text-lg sm:text-xl font-semibold leading-tight mt-0.5">
                     Obsidian Merino Blazer
                   </p>
-                  <p className="text-xs text-white/80 tabular-nums mt-0.5">₹11,999</p>
+                  <p className="text-xs text-white/80 tabular-nums mt-0.5">₹8,999</p>
                 </div>
               </Link>
             </Tilt3DCard>

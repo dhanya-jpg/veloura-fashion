@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /brands/{brandId} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if request.auth != null;
+      allow update, delete: if request.auth != null && request.auth.uid == resource.data.uid;
+    }
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      match /{subcollection}/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+    match /orders/{orderId} {
+      allow read: if request.auth != null && request.auth.uid == resource.data.uid;
+      allow create: if request.auth != null;
+      allow update, delete: if false;
+    }
+    match /gift_cards/{cardId} {
+      allow read: if request.auth != null;
+      allow create: if true;
+    }
+    match /support_tickets/{ticketId} {
+      allow create: if true;
+      allow read: if request.auth != null && request.auth.uid == resource.data.uid;
+    }
+    match /newsletter_subscribers/{subId} {
+      allow create: if true;
+      allow read: if false;
+    }
+  }
+}
